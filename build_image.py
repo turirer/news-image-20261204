@@ -183,6 +183,9 @@ def main():
     sub = "THE WORLD IN ONE DAY — 45 STORIES FROM 7 REGIONS"
     sw = d.textlength(sub, font=f_sub)
     d.text(((W - sw) / 2, 76), sub, font=f_sub, fill=CREAM_SUB)
+    # Thin accent rule under the subtitle to close the masthead block.
+    rule_w = int(sw * 0.35)
+    d.rectangle([(W - rule_w) / 2, 95, (W + rule_w) / 2, 96], fill=CREAM_INK)
 
     # ---- Hero panel -----------------------------------------------------
     hy0, hy1 = 110, 270
@@ -297,6 +300,8 @@ def main():
                 raise SystemExit(f"panel overflow: {name} at y={sy}")
 
     # ---- Footer ---------------------------------------------------------
+    # Subtle divider separating the region grid from the footer line.
+    d.line([(MARGIN, 971), (W - MARGIN, 971)], fill=EDGE, width=1)
     foot = ("Sources: Reuters · BBC · AP · USA Today · Euronews · RNZ · FIBA · WMO · wire reports of 4 Dec 2026"
             "   |   Events reported on 4 December 2026, all time zones")
     fw = d.textlength(foot, font=f_foot)
