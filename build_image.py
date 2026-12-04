@@ -50,8 +50,7 @@ def font(path, size):
     return ImageFont.truetype(path, size)
 
 
-def wrap(draw, text, fnt, max_w, max_lines=2):
-    words = text.split()
+def _greedy(draw, words, fnt, max_w, max_lines):
     lines, cur = [], ""
     for word in words:
         trial = word if not cur else cur + " " + word
@@ -64,6 +63,23 @@ def wrap(draw, text, fnt, max_w, max_lines=2):
                 break
     if len(lines) < max_lines and cur:
         lines.append(cur)
+    return lines
+
+
+def wrap(draw, text, fnt, max_w, max_lines=2):
+    words = text.split()
+    lines = _greedy(draw, words, fnt, max_w, max_lines)
+    # Balanced two-line wrap: when the last line is a short dangler,
+    # re-wrap against a narrower target so both lines carry similar
+    # width instead of one full line plus a lone word.
+    if len(lines) == 2 and " ".join(lines) == text:
+        first_w = draw.textlength(lines[0], font=fnt)
+        last_w = draw.textlength(lines[1], font=fnt)
+        if last_w < 0.45 * first_w:
+            total_w = first_w + last_w
+            alt = _greedy(draw, words, fnt, total_w * 0.55, max_lines)
+            if len(alt) == 2 and " ".join(alt) == text:
+                lines = alt
     if len(lines) == max_lines:
         joined = " ".join(lines)
         if joined != text:
@@ -81,16 +97,26 @@ def draw_story(draw, x, y, w, headline, source, fnt, tag_fnt, bullet_rgb):
     lines = wrap(draw, headline, fnt, text_w, max_lines=2)
     if len(lines) > 1:
         print(f"wrap: {headline!r}", flush=True)
+    tag = " · " + source if source else ""
+    if tag:
+        # Never silently drop the source tag: trim the last line with
+        # an ellipsis until the tag fits after it.
+        tag_w = draw.textlength(tag, font=tag_fnt)
+        last = lines[-1]
+        while last and draw.textlength(last, font=fnt) + tag_w > text_w:
+            last = last.rsplit(" ", 1)[0] if " " in last else last[:-1]
+            if last:
+                lines[-1] = last + "…"
+                last = lines[-1]
+        if not last:
+            lines[-1] = "…"
     line_h = 15
     for i, line in enumerate(lines):
         draw.text((text_x, y + i * line_h), line, font=fnt, fill=BODY)
-    if source:
-        last = lines[-1]
-        last_w = draw.textlength(last, font=fnt)
-        tag = " · " + source
-        if text_x + last_w + draw.textlength(tag, font=tag_fnt) <= x + w:
-            draw.text((text_x + last_w, y + (len(lines) - 1) * line_h + 1),
-                      tag, font=tag_fnt, fill=DIM)
+    if tag:
+        last_w = draw.textlength(lines[-1], font=fnt)
+        draw.text((text_x + last_w, y + (len(lines) - 1) * line_h + 1),
+                  tag, font=tag_fnt, fill=DIM)
     return y + len(lines) * line_h + 2
 
 
